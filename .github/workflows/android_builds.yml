@@ -1,4 +1,10 @@
 name: 🤖 Android Builds
+
+# Serialize Android workflow runs for this repository.
+concurrency:
+  group: wear-android-builds-${{ github.repository }}
+  cancel-in-progress: false
+
 on:
   workflow_call:
     secrets:
@@ -20,6 +26,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - name: Editor (target=editor)
