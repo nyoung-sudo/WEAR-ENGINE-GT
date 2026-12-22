@@ -198,10 +198,10 @@ func _build_hud() -> void:
 	layer.add_child(status_label)
 
 	# Touch controls for the Android APK; keyboard actions remain supported.
-	_add_touch_button(layer, "▲", "ui_up", 98, -188, 70)
-	_add_touch_button(layer, "◀", "ui_left", 22, -112, 70)
-	_add_touch_button(layer, "▶", "ui_right", 174, -112, 70)
-	_add_touch_button(layer, "▼", "ui_down", 98, -36, 70)
+	_add_touch_button(layer, "▲", "ui_up", 98, -210, 70)
+	_add_touch_button(layer, "◀", "ui_left", 22, -140, 70)
+	_add_touch_button(layer, "▶", "ui_right", 174, -140, 70)
+	_add_touch_button(layer, "▼", "ui_down", 98, -70, 70)
 	_add_touch_button(layer, "PULAR", "ui_accept", -132, -112, 104, true)
 
 func _add_touch_button(parent: Node, caption: String, action: String, x_offset: float, y_offset: float, button_size: float, right_side: bool = false) -> void:
