@@ -204,7 +204,7 @@ func _build_hud() -> void:
 	_add_touch_button(layer, "▼", "ui_down", 98, -36, 70)
 	_add_touch_button(layer, "PULAR", "ui_accept", -132, -112, 104, true)
 
-func _add_touch_button(parent: Control, caption: String, action: String, x_offset: float, y_offset: float, button_size: float, right_side: bool = false) -> void:
+func _add_touch_button(parent: Node, caption: String, action: String, x_offset: float, y_offset: float, button_size: float, right_side: bool = false) -> void:
 	var button := Button.new()
 	button.name = "Touch_" + action
 	button.text = caption
