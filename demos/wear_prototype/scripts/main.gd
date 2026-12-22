@@ -194,8 +194,38 @@ func _build_hud() -> void:
 	status_label.position = Vector2(18, 16)
 	status_label.add_theme_font_size_override("font_size", 20)
 	status_label.add_theme_color_override("font_color", Color(1, 1, 1))
-	status_label.text = "WEAR ENGINE  |  HERO PROTOTYPE\nWASD / setas: mover   •   Espaço: pular"
+	status_label.text = "WEAR ENGINE  |  HERO PROTOTYPE"
 	layer.add_child(status_label)
+
+	# Touch controls for the Android APK; keyboard actions remain supported.
+	_add_touch_button(layer, "▲", "ui_up", 98, -188, 70)
+	_add_touch_button(layer, "◀", "ui_left", 22, -112, 70)
+	_add_touch_button(layer, "▶", "ui_right", 174, -112, 70)
+	_add_touch_button(layer, "▼", "ui_down", 98, -36, 70)
+	_add_touch_button(layer, "PULAR", "ui_accept", -132, -112, 104, true)
+
+func _add_touch_button(parent: Control, caption: String, action: String, x_offset: float, y_offset: float, button_size: float, right_side: bool = false) -> void:
+	var button := Button.new()
+	button.name = "Touch_" + action
+	button.text = caption
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(button_size, button_size)
+	button.anchor_left = 1.0 if right_side else 0.0
+	button.anchor_right = 1.0 if right_side else 0.0
+	button.anchor_top = 1.0
+	button.anchor_bottom = 1.0
+	if right_side:
+		button.offset_left = x_offset
+		button.offset_right = x_offset + button_size
+	else:
+		button.offset_left = x_offset
+		button.offset_right = x_offset + button_size
+	button.offset_top = y_offset
+	button.offset_bottom = y_offset + button_size
+	button.add_theme_font_size_override("font_size", 18 if caption != "PULAR" else 15)
+	parent.add_child(button)
+	button.button_down.connect(func() -> void: Input.action_press(action))
+	button.button_up.connect(func() -> void: Input.action_release(action))
 
 func _physics_process(delta: float) -> void:
 	if player == null:
