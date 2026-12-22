@@ -82,7 +82,7 @@ func _add_grid_line(parent: Node3D, at: Vector3, dimensions: Vector3, material: 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "WEAR_ProceduralCharacter"
-	player.position = Vector3(0, 1.1, 0)
+	player.position = Vector3(0, 0.05, 0)
 	player.floor_snap_length = 0.25
 	add_child(player)
 
@@ -91,6 +91,7 @@ func _build_player() -> void:
 	capsule.radius = 0.38
 	capsule.height = 1.55
 	body_collision.shape = capsule
+	body_collision.position.y = 0.78
 	player.add_child(body_collision)
 
 	# Character is assembled entirely from primitive meshes in code.
