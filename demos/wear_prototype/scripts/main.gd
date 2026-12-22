@@ -1,14 +1,20 @@
 extends Node3D
-## WEAR ENGINE prototype: procedural floor, physics, and a code-built character.
-## No paid assets or external downloads are required.
+## WEAR ENGINE — original procedural hero prototype.
+## All character geometry and materials are generated in GDScript; no external assets.
 
 const FLOOR_SIZE := 40.0
 const MOVE_SPEED := 5.5
 const JUMP_VELOCITY := 5.0
+const WALK_SWING := 7.5
 
 var player: CharacterBody3D
 var camera: Camera3D
 var status_label: Label
+var left_arm_pivot: Node3D
+var right_arm_pivot: Node3D
+var left_leg_pivot: Node3D
+var right_leg_pivot: Node3D
+var animation_clock := 0.0
 
 func _ready() -> void:
 	_build_environment()
@@ -36,7 +42,6 @@ func _build_environment() -> void:
 	add_child(sun)
 
 func _build_floor() -> void:
-	# The visual slab and StaticBody share the same dimensions.
 	var ground := StaticBody3D.new()
 	ground.name = "Ground_Physics"
 	ground.position.y = -0.25
@@ -53,96 +58,125 @@ func _build_floor() -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = shape.size
 	mesh_instance.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.20, 0.48, 0.29)
-	material.roughness = 0.92
-	mesh_instance.material_override = material
+	mesh_instance.material_override = _material(Color(0.20, 0.48, 0.29), 0.92)
 	ground.add_child(mesh_instance)
 
-	# Simple grid markings make scale and movement easier to judge.
 	var grid_root := Node3D.new()
 	grid_root.name = "Ground_Grid"
 	add_child(grid_root)
-	var grid_material := StandardMaterial3D.new()
-	grid_material.albedo_color = Color(0.27, 0.56, 0.35)
+	var grid_material := _material(Color(0.27, 0.56, 0.35), 1.0)
 	grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for i in range(-20, 21, 2):
-		_add_grid_line(grid_root, Vector3(float(i), 0.006, 0), Vector3(0.025, 0.008, FLOOR_SIZE), grid_material)
-		_add_grid_line(grid_root, Vector3(0, 0.006, float(i)), Vector3(FLOOR_SIZE, 0.008, 0.025), grid_material)
+		_add_box(grid_root, "GridX", Vector3(0.025, 0.008, FLOOR_SIZE), Vector3(float(i), 0.006, 0), grid_material)
+		_add_box(grid_root, "GridZ", Vector3(FLOOR_SIZE, 0.008, 0.025), Vector3(0, 0.006, float(i)), grid_material)
 
-func _add_grid_line(parent: Node3D, at: Vector3, dimensions: Vector3, material: Material) -> void:
-	var line := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = dimensions
-	line.mesh = box
-	line.position = at
-	line.material_override = material
-	parent.add_child(line)
+func _material(color: Color, roughness: float = 0.65) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	return mat
+
+func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, at: Vector3, color: Color, roughness: float = 0.65) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = at
+	instance.material_override = _material(color, roughness)
+	parent.add_child(instance)
+	return instance
+
+func _add_box(parent: Node3D, node_name: String, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = at
+	instance.material_override = mat
+	parent.add_child(instance)
+	return instance
+
+func _add_capsule(parent: Node3D, node_name: String, radius: float, height: float, at: Vector3, color: Color) -> MeshInstance3D:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	return _add_mesh(parent, node_name, mesh, at, color)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
-	player.name = "WEAR_ProceduralCharacter"
+	player.name = "WEAR_Hero_Astra"
 	player.position = Vector3(0, 0.05, 0)
 	player.floor_snap_length = 0.25
 	add_child(player)
 
 	var body_collision := CollisionShape3D.new()
+	body_collision.name = "CharacterCollision"
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.38
-	capsule.height = 1.55
+	capsule.height = 1.65
 	body_collision.shape = capsule
-	body_collision.position.y = 0.78
+	body_collision.position.y = 0.83
 	player.add_child(body_collision)
 
-	# Character is assembled entirely from primitive meshes in code.
-	var body := MeshInstance3D.new()
-	body.name = "StylizedBody"
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.36
-	body_mesh.height = 1.5
-	body.mesh = body_mesh
-	body.position.y = 0.78
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.12, 0.48, 0.95)
-	body_mat.roughness = 0.55
-	body.material_override = body_mat
-	player.add_child(body)
+	# A layered jacket silhouette with a bright, readable fantasy-game palette.
+	_add_capsule(player, "JacketCore", 0.34, 0.92, Vector3(0, 0.99, 0), Color(0.10, 0.22, 0.48))
+	_add_box(player, "JacketFront", Vector3(0.43, 0.56, 0.12), Vector3(0, 1.02, 0.285), _material(Color(0.13, 0.38, 0.76)))
+	_add_box(player, "Belt", Vector3(0.58, 0.12, 0.39), Vector3(0, 0.63, 0), _material(Color(0.12, 0.10, 0.16)))
+	_add_box(player, "Buckle", Vector3(0.13, 0.13, 0.04), Vector3(0, 0.64, 0.22), _material(Color(1.0, 0.72, 0.18), 0.35))
+	_add_box(player, "Scarf", Vector3(0.48, 0.15, 0.38), Vector3(0, 1.48, 0), _material(Color(0.98, 0.43, 0.17)))
 
-	var head := MeshInstance3D.new()
-	head.name = "Head"
+	# Neck and expressive anime-inspired face.
+	_add_capsule(player, "Neck", 0.12, 0.23, Vector3(0, 1.55, 0), Color(0.91, 0.62, 0.44))
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.29
-	head_mesh.height = 0.58
-	head.mesh = head_mesh
-	head.position = Vector3(0, 1.72, 0)
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.96, 0.68, 0.48)
-	head.material_override = skin
-	player.add_child(head)
+	head_mesh.radius = 0.285
+	head_mesh.height = 0.57
+	_add_mesh(player, "Face", head_mesh, Vector3(0, 1.83, 0.015), Color(0.96, 0.72, 0.55))
+	var eye_mesh := SphereMesh.new()
+	eye_mesh.radius = 0.045
+	eye_mesh.height = 0.09
+	_add_mesh(player, "Eye_L", eye_mesh, Vector3(-0.105, 1.86, 0.264), Color(0.10, 0.20, 0.34), 0.25)
+	_add_mesh(player, "Eye_R", eye_mesh, Vector3(0.105, 1.86, 0.264), Color(0.10, 0.20, 0.34), 0.25)
 
-	var hair := MeshInstance3D.new()
-	hair.name = "Hair"
+	# Layered dark hair and swept-up spikes give the hero a unique silhouette.
 	var hair_mesh := SphereMesh.new()
 	hair_mesh.radius = 0.30
-	hair_mesh.height = 0.35
-	hair.mesh = hair_mesh
-	hair.position = Vector3(0, 1.91, -0.035)
-	var hair_mat := StandardMaterial3D.new()
-	hair_mat.albedo_color = Color(0.12, 0.075, 0.045)
-	hair.material_override = hair_mat
-	player.add_child(hair)
+	hair_mesh.height = 0.34
+	_add_mesh(player, "HairCap", hair_mesh, Vector3(0, 2.015, -0.025), Color(0.075, 0.055, 0.12))
+	var spike := ConeMesh.new()
+	spike.radius = 0.105
+	spike.height = 0.34
+	var spike_left := _add_mesh(player, "HairSpike_L", spike, Vector3(-0.15, 2.13, -0.01), Color(0.13, 0.10, 0.22))
+	spike_left.rotation_degrees.z = -24
+	var spike_mid := _add_mesh(player, "HairSpike_M", spike, Vector3(0.0, 2.17, -0.035), Color(0.13, 0.10, 0.22))
+	spike_mid.rotation_degrees.z = 5
+	var spike_right := _add_mesh(player, "HairSpike_R", spike, Vector3(0.15, 2.12, -0.01), Color(0.13, 0.10, 0.22))
+	spike_right.rotation_degrees.z = 25
 
-	# Bright chest panel helps read the character silhouette at a distance.
-	var chest := MeshInstance3D.new()
-	chest.name = "ChestAccent"
-	var chest_mesh := BoxMesh.new()
-	chest_mesh.size = Vector3(0.28, 0.25, 0.045)
-	chest.mesh = chest_mesh
-	chest.position = Vector3(0, 0.98, -0.335)
-	var accent := StandardMaterial3D.new()
-	accent.albedo_color = Color(1.0, 0.72, 0.16)
-	chest.material_override = accent
-	player.add_child(chest)
+	# Shoulder guards, articulated arms, gloves, legs and boots.
+	var shoulder_mesh := SphereMesh.new()
+	shoulder_mesh.radius = 0.19
+	shoulder_mesh.height = 0.28
+	_add_mesh(player, "ShoulderGuard_L", shoulder_mesh, Vector3(-0.43, 1.28, 0), Color(0.95, 0.61, 0.18))
+	_add_mesh(player, "ShoulderGuard_R", shoulder_mesh, Vector3(0.43, 1.28, 0), Color(0.95, 0.61, 0.18))
+
+	left_arm_pivot = _build_limb_pivot("Arm_L", Vector3(-0.43, 1.24, 0))
+	right_arm_pivot = _build_limb_pivot("Arm_R", Vector3(0.43, 1.24, 0))
+	for arm in [left_arm_pivot, right_arm_pivot]:
+		_add_capsule(arm, "Sleeve", 0.115, 0.58, Vector3(0, -0.29, 0), Color(0.12, 0.30, 0.62))
+		_add_capsule(arm, "Glove", 0.105, 0.19, Vector3(0, -0.62, 0.025), Color(0.20, 0.13, 0.19))
+
+	left_leg_pivot = _build_limb_pivot("Leg_L", Vector3(-0.19, 0.56, 0))
+	right_leg_pivot = _build_limb_pivot("Leg_R", Vector3(0.19, 0.56, 0))
+	for leg in [left_leg_pivot, right_leg_pivot]:
+		_add_capsule(leg, "Trouser", 0.15, 0.66, Vector3(0, -0.29, 0), Color(0.12, 0.17, 0.30))
+		_add_box(leg, "Boot", Vector3(0.30, 0.18, 0.40), Vector3(0, -0.61, 0.075), _material(Color(0.075, 0.065, 0.11)))
+
+func _build_limb_pivot(node_name: String, at: Vector3) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = node_name
+	pivot.position = at
+	player.add_child(pivot)
+	return pivot
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
@@ -160,13 +194,14 @@ func _build_hud() -> void:
 	status_label.position = Vector2(18, 16)
 	status_label.add_theme_font_size_override("font_size", 20)
 	status_label.add_theme_color_override("font_color", Color(1, 1, 1))
-	status_label.text = "WEAR ENGINE  |  PROTOTYPE 01\nWASD / setas: mover   •   Espaço: pular"
+	status_label.text = "WEAR ENGINE  |  HERO PROTOTYPE\nWASD / setas: mover   •   Espaço: pular"
 	layer.add_child(status_label)
 
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 
+	animation_clock += delta
 	if not player.is_on_floor():
 		player.velocity.y -= 9.8 * delta
 	elif Input.is_action_just_pressed("ui_accept"):
@@ -184,8 +219,17 @@ func _physics_process(delta: float) -> void:
 	if direction.length_squared() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
 		player.rotation.y = lerp_angle(player.rotation.y, target_angle, minf(10.0 * delta, 1.0))
+		var swing := sin(animation_clock * WALK_SWING) * 0.48
+		left_arm_pivot.rotation.x = swing
+		right_arm_pivot.rotation.x = -swing
+		left_leg_pivot.rotation.x = -swing * 0.8
+		right_leg_pivot.rotation.x = swing * 0.8
+	else:
+		left_arm_pivot.rotation.x = lerp_angle(left_arm_pivot.rotation.x, 0.0, minf(8.0 * delta, 1.0))
+		right_arm_pivot.rotation.x = lerp_angle(right_arm_pivot.rotation.x, 0.0, minf(8.0 * delta, 1.0))
+		left_leg_pivot.rotation.x = lerp_angle(left_leg_pivot.rotation.x, 0.0, minf(8.0 * delta, 1.0))
+		right_leg_pivot.rotation.x = lerp_angle(right_leg_pivot.rotation.x, 0.0, minf(8.0 * delta, 1.0))
 
-	# A simple follow camera keeps the prototype understandable and stable.
 	var target_camera_position := player.global_position + Vector3(0, 3.3, 6.5)
 	camera.global_position = camera.global_position.lerp(target_camera_position, minf(4.0 * delta, 1.0))
-	camera.look_at(player.global_position + Vector3(0, 0.8, 0), Vector3.UP)
+	camera.look_at(player.global_position + Vector3(0, 0.95, 0), Vector3.UP)
