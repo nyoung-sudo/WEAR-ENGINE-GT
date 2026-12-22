@@ -53,22 +53,71 @@ func _build_floor() -> void:
 	collision.shape = shape
 	ground.add_child(collision)
 
+	# Smooth base under the decorative tiles; physics remains one simple box.
 	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = "Ground_Visual"
+	mesh_instance.name = "Ground_Visual_Base"
 	var mesh := BoxMesh.new()
 	mesh.size = shape.size
 	mesh_instance.mesh = mesh
-	mesh_instance.material_override = _material(Color(0.20, 0.48, 0.29), 0.92)
+	mesh_instance.material_override = _material(Color(0.13, 0.32, 0.20), 0.98)
 	ground.add_child(mesh_instance)
 
+	# Low-poly grass tiles add depth without expensive terrain meshes.
+	var tiles := Node3D.new()
+	tiles.name = "Ground_Grass_Tiles"
+	add_child(tiles)
+	var grass_colors: Array[Color] = [
+		Color(0.20, 0.43, 0.25),
+		Color(0.22, 0.46, 0.27),
+		Color(0.18, 0.40, 0.23),
+		Color(0.24, 0.47, 0.28)
+	]
+	for x in range(-18, 19, 4):
+		for z in range(-18, 19, 4):
+			var tile_mesh := BoxMesh.new()
+			tile_mesh.size = Vector3(3.88, 0.025, 3.88)
+			var tile := MeshInstance3D.new()
+			tile.name = "GrassTile_%d_%d" % [x, z]
+			tile.mesh = tile_mesh
+			tile.position = Vector3(float(x), 0.015, float(z))
+			tile.material_override = _material(grass_colors[abs(x * 3 + z * 7) % grass_colors.size()], 1.0)
+			tiles.add_child(tile)
+
+	# A simple stone stepping path gives the test space a readable focal line.
+	var path_root := Node3D.new()
+	path_root.name = "Ground_Stone_Path"
+	add_child(path_root)
+	var stone_materials: Array[Material] = [
+		_material(Color(0.43, 0.47, 0.48), 0.94),
+		_material(Color(0.49, 0.52, 0.51), 0.94)
+	]
+	for i in range(-6, 7):
+		var stone := BoxMesh.new()
+		stone.size = Vector3(1.35, 0.055, 1.25)
+		var slab := MeshInstance3D.new()
+		slab.name = "PathStone_%02d" % (i + 6)
+		slab.mesh = stone
+		slab.position = Vector3(0, 0.045, float(i) * 1.45)
+		slab.rotation_degrees.y = float((i % 3) - 1) * 2.0
+		slab.material_override = stone_materials[abs(i) % stone_materials.size()]
+		path_root.add_child(slab)
+
+	# Dark green perimeter strips frame the walkable platform.
+	var border_material := _material(Color(0.09, 0.23, 0.15), 0.9)
+	_add_box(tiles, "Border_North", Vector3(FLOOR_SIZE, 0.08, 0.22), Vector3(0, 0.035, -19.85), border_material)
+	_add_box(tiles, "Border_South", Vector3(FLOOR_SIZE, 0.08, 0.22), Vector3(0, 0.035, 19.85), border_material)
+	_add_box(tiles, "Border_West", Vector3(0.22, 0.08, FLOOR_SIZE), Vector3(-19.85, 0.035, 0), border_material)
+	_add_box(tiles, "Border_East", Vector3(0.22, 0.08, FLOOR_SIZE), Vector3(19.85, 0.035, 0), border_material)
+
+	# Fine grid lines remain visible for measuring distance in the prototype.
 	var grid_root := Node3D.new()
 	grid_root.name = "Ground_Grid"
 	add_child(grid_root)
-	var grid_material := _material(Color(0.27, 0.56, 0.35), 1.0)
+	var grid_material := _material(Color(0.31, 0.53, 0.34), 1.0)
 	grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for i in range(-20, 21, 2):
-		_add_box(grid_root, "GridX", Vector3(0.025, 0.008, FLOOR_SIZE), Vector3(float(i), 0.006, 0), grid_material)
-		_add_box(grid_root, "GridZ", Vector3(FLOOR_SIZE, 0.008, 0.025), Vector3(0, 0.006, float(i)), grid_material)
+		_add_box(grid_root, "GridX_%d" % i, Vector3(0.018, 0.006, FLOOR_SIZE - 0.5), Vector3(float(i), 0.031, 0), grid_material)
+		_add_box(grid_root, "GridZ_%d" % i, Vector3(FLOOR_SIZE - 0.5, 0.006, 0.018), Vector3(0, 0.031, float(i)), grid_material)
 
 func _material(color: Color, roughness: float = 0.65) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
